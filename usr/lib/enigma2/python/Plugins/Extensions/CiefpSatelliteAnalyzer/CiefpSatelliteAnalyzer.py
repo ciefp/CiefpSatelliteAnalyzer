@@ -24,6 +24,7 @@ import subprocess
 import time
 import re
 
+
 class AstraAnalyzeScreen(Screen):
     skin = """
     <screen name="AstraAnalyzeScreen" position="center,center" size="1920,1080" title="..:: Astra-SM Analyze Results ::..">
@@ -2587,16 +2588,7 @@ class SatelliteAnalyzer(Screen):
 
         self.astra_options = [
             ("4095 - c:150fff", "t2mi://#t2mi_pid=4095&t2mi_input=http://127.0.0.1:8001/-----:", "4095"),
-            ("4095 - c:150fff plp0", "t2mi://#t2mi_pid=4095&t2mi_plp=0&t2mi_input=http://127.0.0.1:8001/-----:", "4095_plp0"),
-            ("4095 - c:150fff plp1", "t2mi://#t2mi_pid=4095&t2mi_plp=1&t2mi_input=http://127.0.0.1:8001/-----:", "4095_plp1"),
-            ("4095 - c:150fff plp2", "t2mi://#t2mi_pid=4095&t2mi_plp=2&t2mi_input=http://127.0.0.1:8001/-----:", "4095_plp2"),
-            ("4095 - c:150fff plp3", "t2mi://#t2mi_pid=4095&t2mi_plp=3&t2mi_input=http://127.0.0.1:8001/-----:", "4095_plp3"),
-            ("4095 - c:150fff plp4", "t2mi://#t2mi_pid=4095&t2mi_plp=4&t2mi_input=http://127.0.0.1:8001/-----:", "4095_plp4"),
-            ("4095 - c:150fff plp5", "t2mi://#t2mi_pid=4095&t2mi_plp=5&t2mi_input=http://127.0.0.1:8001/-----:", "4095_plp5"),
-            ("4095 - c:150fff plp6", "t2mi://#t2mi_pid=4095&t2mi_plp=6&t2mi_input=http://127.0.0.1:8001/-----:", "4095_plp6"),
-            ("4095 - c:150fff plp7", "t2mi://#t2mi_pid=4095&t2mi_plp=7&t2mi_input=http://127.0.0.1:8001/-----:", "4095_plp7"),
             ("4096 - c:151000", "t2mi://#t2mi_pid=4096&t2mi_input=http://127.0.0.1:8001/-----:", "4096"),
-            ("4096 - c:151000 plp2", "t2mi://#t2mi_pid=4096&t2mi_plp=2&t2mi_input=http://127.0.0.1:8001/-----:", "4096_plp2"),
             ("4097 - c:151001", "t2mi://#t2mi_pid=4097&t2mi_input=http://127.0.0.1:8001/-----:", "4097"),
             ("4706 - c:151262", "t2mi://#t2mi_pid=4706&t2mi_input=http://127.0.0.1:8001/-----:", "4706"),
             ("4716 - c:15126C", "t2mi://#t2mi_pid=4716&t2mi_input=http://127.0.0.1:8001/-----:", "4716"),
@@ -2606,16 +2598,30 @@ class SatelliteAnalyzer(Screen):
             ("4105 - c:151009", "t2mi://#t2mi_pid=4105&t2mi_input=http://127.0.0.1:8001/-----:", "4105"),
             ("Default (no T2MI)", "http://127.0.0.1:8001/-----:", "no_t2mi")
         ]
-
         self.abertis_pids = [
             "301", "303", "420", "421", "423", "701", "702", "703", "801",
             "2025", "2026", "2027", "2028", "2035", "2036", "2037", "2038",
             "2050", "2060", "2270", "2271", "2272", "2273", "2274", "2281",
             "2282", "2283", "2284", "2302", "2303", "2305", "2306", "2308",
             "2520", "2521", "2522", "2523", "2524", "2531", "2532", "2533",
-            "2534", "8000", "8001", "8002", "8003", "8004", "8005", "8006", "8008","8009"
+            "2534", "8000", "8001", "8002", "8003", "8004", "8005", "8006", "8008", "8009"
         ]
-        self.abertis_options = [(pid, f"http://127.0.0.1:9999/abertis/pid{pid}", pid) for pid in self.abertis_pids]
+        self.abertis_options = []
+        for pid in self.abertis_pids:
+            if pid == "8008":
+                # PID 8008 analizira T2-MI PLP0 izlaz, a ne spoljašnji Abertis sloj
+                self.abertis_options.append((
+                    "8008plp0 (T2-MI PLP0)",
+                    "http://127.0.0.1:9999/abertis/pid8008plp0",
+                    "8008"
+                ))
+            else:
+                self.abertis_options.append((
+                    pid,
+                    f"http://127.0.0.1:9999/abertis/pid{pid}",
+                    pid
+                ))
+
         self.astra_output = []
         self.analyzing = False
         self.astra_analyze_screen = None
@@ -2654,13 +2660,15 @@ class SatelliteAnalyzer(Screen):
             list=choices
         )
 
+
     def abertisFunctions(self):
         """ChoiceBox za Abertis funkcije"""
         choices = [
             ("Select Abertis PID", "select_pid"),
             ("Select Abertis log file", "select_abertis_log"),
             ("Select Abertis block from astra.conf", "select_abertis_block"),
-            ("Clear Abertis log", "clear_abertis_logs")
+            ("Clear Abertis log", "clear_abertis_logs"),
+            ("Auto Abertis Scanner", "auto_abertis_scan"),  # <-- NOVO
         ]
         self.session.openWithCallback(
             self.onAbertisFunctionSelected,
@@ -2668,6 +2676,11 @@ class SatelliteAnalyzer(Screen):
             title=_("Abertis Functions"),
             list=choices
         )
+
+    def openAutoScanner(self):
+        from Plugins.Extensions.CiefpSatelliteAnalyzer.abertis_scanner import AutoAbertisScanScreen
+        self.session.open(AutoAbertisScanScreen, self)
+
 
     def onAstraConfFunctionSelected(self, choice):
         """Callback za Astra.conf funkcije"""
@@ -2705,7 +2718,7 @@ class SatelliteAnalyzer(Screen):
         """Callback za Abertis funkcije"""
         if choice is None:
             return
-            
+
         function_id = choice[1]
         if function_id == "select_pid":
             self.startAbertisAnalyze()
@@ -2715,6 +2728,8 @@ class SatelliteAnalyzer(Screen):
             self.selectAbertisBlock()
         elif function_id == "clear_abertis_logs":
             self.clearAbertisLogs()
+        elif function_id == "auto_abertis_scan":
+            self.openAutoScanner()
 
     def rebootSystem(self):
         """Reboot sistem"""
